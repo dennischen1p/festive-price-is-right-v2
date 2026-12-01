@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Festive Price Is Right</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <img src="https://1password.com/logo-images/1password-logo-desktop-light@2x.png" width="100" alt="1Password" class="logo" />
+      <p class="eyebrow eyebrow-dark">Festive game night | Prices in USD</p>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow eyebrow-dark">The Festive Price Is Right</p>
+      <h1>How close can you get?</h1>
+      <p class="hero-copy">Guess the price of 8 holiday items. Each round, we add up how far off you were, whether you guessed over or under. The lowest total difference tops the leaderboard. You only get one try.</p>
+    </div>
+  </section>
+
+  <main class="wrap layout">
+    <section class="game" aria-live="polite">
+      <!-- Name screen -->
+      <div id="screen-name" class="panel" hidden>
+        <p class="eyebrow">Before you begin</p>
+        <h2>What is your name?</h2>
+        <p class="muted">Your name and total difference will appear on the leaderboard. Each name can play once.</p>
+        <label for="name-input" class="label">Your name</label>
+        <input id="name-input" class="text-input" maxlength="40" autocomplete="name" placeholder="Enter your name" />
+        <p id="name-error" class="error" hidden></p>
+        <button id="start-btn" class="btn">Start game</button>
+      </div>
+
+      <!-- Round screen -->
+      <div id="screen-round" hidden>
+        <div class="progress-row">
+          <p id="round-label" class="strong"></p>
+          <p id="running-total" class="muted"></p>
+        </div>
+        <div id="progress" class="progress" aria-hidden="true"></div>
+
+        <div class="round-grid">
+          <figure class="item-card">
+            <div class="item-image"><img id="item-image" alt="" /></div>
+            <figcaption class="item-text">
+              <p id="item-eyebrow" class="eyebrow"></p>
+              <h2 id="item-name"></h2>
+              <p id="item-subtitle" class="muted"></p>
+            </figcaption>
+          </figure>
+
+          <div class="panel guess-panel">
+            <div id="guess-form">
+              <p class="strong large">Your price guess</p>
+              <p class="muted">Enter whole dollars or cents, such as 12 or 12.50.</p>
+              <label for="guess-input" class="label">Price in USD</label>
+              <div class="money-input">
+                <span aria-hidden="true">$</span>
+                <input id="guess-input" inputmode="decimal" autocomplete="off" placeholder="12.50" />
+              </div>
+              <p id="guess-error" class="error" hidden></p>
+              <button id="guess-btn" class="btn">Lock in guess</button>
+            </div>
+
+            <div id="reveal" hidden>
+              <p class="eyebrow">Actual price</p>
+              <p id="reveal-price" class="big-number"></p>
+              <div class="result-box">
+                <p>Your guess: <strong id="reveal-guess"></strong></p>
+                <p>Difference this round: <strong id="reveal-diff"></strong></p>
+                <p>Running total: <strong id="reveal-total"></strong></p>
+              </div>
+              <button id="next-btn" class="btn">Next item</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Done screen -->
+      <div id="screen-done" class="panel" hidden>
+        <p class="eyebrow">Game complete</p>
+        <h2>Thanks for playing, <span id="done-name"></span>!</h2>
+        <p class="muted">Your total difference across all 8 items:</p>
+        <p id="done-total" class="big-number"></p>
+        <p id="done-rank" class="strong"></p>
+        <table class="breakdown">
+          <thead><tr><th scope="col">Item</th><th scope="col">Guess</th><th scope="col">Actual</th><th scope="col">Difference</th></tr></thead>
+          <tbody id="breakdown-body"></tbody>
+        </table>
+      </div>
+
+      <p id="global-error" class="error" hidden></p>
+    </section>
+
+    <aside class="leaderboard panel" aria-labelledby="lb-title">
+      <div class="lb-head">
+        <h2 id="lb-title">Leaderboard</h2>
+        <p class="muted small">Lowest total difference wins</p>
+      </div>
+      <ol id="lb-list" class="lb-list"></ol>
+      <p id="lb-status" class="muted small">Loading...</p>
+    </aside>
+  </main>
+
+  <footer class="wrap footer muted small">Prices are reference prices from online retailer listings and may change.</footer>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
