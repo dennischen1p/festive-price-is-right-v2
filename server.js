@@ -5,8 +5,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getStore } from "./lib/store.js";
-import { ConfigError, getClosesAt } from "./lib/schedule.js";
-import { listItems, leaderboard, startGame, getGame, submitGuess, deletePlayer } from "./lib/game.js";
+import { ConfigError, resolveClosesAt } from "./lib/schedule.js";
+import { listItems, leaderboard, startGame, getGame, submitGuess } from "./lib/game.js";
+import { adminLogin, adminOverview, adminSetClosesAt, adminDeletePlayer, adminExportCsv } from "./lib/admin.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
@@ -42,18 +43,27 @@ async function readJson(req) {
 
 async function handleApi(req, res, url) {
   const route = `${req.method} ${url.pathname}`;
+  const adminKey = req.headers["x-admin-key"];
   let result;
   switch (route) {
     case "GET /healthz": result = { status: 200, body: { ok: true } }; break;
-    case "GET /api/items": result = listItems(); break;
-    case "GET /api/leaderboard": result = await leaderboard(); break;
+    case "GET /api/items": result = await listItems(); break;
+    case "GET /api/leaderboard": result = await leaderboard(url.searchParams.get("token")); break;
     case "POST /api/start": result = await startGame(await readJson(req)); break;
     case "GET /api/game": result = await getGame(url.searchParams.get("token") || ""); break;
     case "POST /api/guess": result = await submitGuess(await readJson(req)); break;
-    case "DELETE /api/admin/player":
-      result = await deletePlayer(url.searchParams.get("name"), req.headers["x-admin-key"]);
-      break;
+    case "POST /api/admin/login": result = await adminLogin((await readJson(req)).key); break;
+    case "GET /api/admin/overview": result = await adminOverview(adminKey); break;
+    case "POST /api/admin/closes-at": result = await adminSetClosesAt(adminKey, await readJson(req)); break;
+    case "GET /api/admin/export": result = await adminExportCsv(adminKey); break;
+    case "DELETE /api/admin/player": result = await adminDeletePlayer(adminKey, url.searchParams.get("id")); break;
     default: result = { status: 404, body: { error: "Not found." } };
+  }
+  if (result.raw) {
+    const headers = { "Content-Type": result.raw.contentType, "Cache-Control": "no-store" };
+    if (result.raw.filename) headers["Content-Disposition"] = `attachment; filename="${result.raw.filename}"`;
+    res.writeHead(result.status, headers);
+    return res.end(result.raw.body);
   }
   sendJson(res, result.status, result.body);
 }
@@ -61,6 +71,7 @@ async function handleApi(req, res, url) {
 async function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === "/") rel = "/index.html";
+  if (rel === "/admin") rel = "/admin.html";
   const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
     res.writeHead(403);
@@ -95,7 +106,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-await getStore(); // connect and create tables before accepting traffic
-const closesAt = getClosesAt(); // fails fast if GAME_CLOSES_AT is invalid
-console.log(closesAt ? `Submissions close at ${closesAt.toISOString()}` : "No closing time set (GAME_CLOSES_AT).");
+const store = await getStore(); // connect and create tables before accepting traffic
+const { closesAt, source } = await resolveClosesAt(store); // fails fast if GAME_CLOSES_AT is invalid
+console.log(closesAt ? `Submissions close at ${closesAt.toISOString()} (set by ${source}).` : "No closing time set.");
 server.listen(PORT, () => console.log(`Festive Price Is Right running on port ${PORT}`));

@@ -35,14 +35,17 @@
         <p id="closed-copy" class="muted">Thanks to everyone who played! Check the final leaderboard to see who came closest.</p>
       </div>
 
-      <!-- Name screen -->
+      <!-- Sign-in screen -->
       <div id="screen-name" class="panel" hidden>
         <p class="eyebrow">Before you begin</p>
-        <h2>What is your name?</h2>
-        <p class="muted">Your name and total difference will appear on the leaderboard. Each name can play once.</p>
-        <label for="name-input" class="label">Your name</label>
-        <input id="name-input" class="text-input" maxlength="40" autocomplete="name" placeholder="Enter your name" />
+        <h2>Tell us who's playing</h2>
+        <p class="muted">Each person gets one attempt. Your name appears on the leaderboard. Your email is only used to make sure everyone plays once, and it is never shown publicly.</p>
+        <label for="name-input" class="label">Full name</label>
+        <input id="name-input" class="text-input" maxlength="60" autocomplete="name" placeholder="Jane Doe" />
         <p id="name-error" class="error" hidden></p>
+        <label for="email-input" class="label">Work email</label>
+        <input id="email-input" type="email" class="text-input" maxlength="254" autocomplete="email" placeholder="jane.doe@company.com" />
+        <p id="email-error" class="error" hidden></p>
         <button id="start-btn" class="btn">Start game</button>
       </div>
 
@@ -117,7 +120,10 @@
     </aside>
   </main>
 
-  <footer class="wrap footer muted small">Prices are reference prices from online retailer listings and may change.</footer>
+  <footer class="wrap footer muted small">
+    <p>Prices are reference prices from online retailer listings and may change.</p>
+    <p class="organizer-link"><a href="/admin">Organizer login</a></p>
+  </footer>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

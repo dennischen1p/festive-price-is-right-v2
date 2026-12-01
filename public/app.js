@@ -93,7 +93,8 @@ function onClosed() {
 
 // ---------- Leaderboard ----------
 async function loadLeaderboard() {
-  const { ok, body } = await api("/api/leaderboard").catch(() => ({ ok: false }));
+  const query = state.token ? `?token=${encodeURIComponent(state.token)}` : "";
+  const { ok, body } = await api(`/api/leaderboard${query}`).catch(() => ({ ok: false }));
   const list = $("lb-list");
   const status = $("lb-status");
   if (!ok) {
@@ -102,11 +103,11 @@ async function loadLeaderboard() {
     return;
   }
   applySchedule(body);
-  const myName = state.game?.name?.toLowerCase();
+
   list.replaceChildren(
     ...body.leaderboard.map((row) => {
       const li = document.createElement("li");
-      if (myName && row.name.toLowerCase() === myName) li.classList.add("me");
+      if (row.me) li.classList.add("me");
       const rank = document.createElement("span");
       rank.className = "lb-rank";
       rank.textContent = `#${row.rank}`;
@@ -187,7 +188,7 @@ async function renderDone() {
     }),
   );
   const board = await loadLeaderboard();
-  const mine = board?.find((row) => row.name.toLowerCase() === state.game.name.toLowerCase());
+  const mine = board?.find((row) => row.me);
   $("done-rank").textContent = mine ? `You are #${mine.rank} of ${board.length} on the leaderboard.` : "";
 }
 
@@ -198,29 +199,39 @@ function renderFromGame() {
 }
 
 // ---------- Actions ----------
+function setFieldError(field, message) {
+  const input = $(`${field}-input`);
+  const err = $(`${field}-error`);
+  err.textContent = message || "";
+  err.hidden = !message;
+  input.classList.toggle("invalid", Boolean(message));
+  if (message) input.setAttribute("aria-describedby", `${field}-error`);
+  else input.removeAttribute("aria-describedby");
+}
+
 async function startGame() {
   const name = $("name-input").value.trim();
-  const err = $("name-error");
-  if (!name) {
-    err.textContent = "Enter your name to begin.";
-    err.hidden = false;
-    return;
-  }
+  const email = $("email-input").value.trim();
+  setFieldError("name", name ? "" : "Enter your full name.");
+  setFieldError("email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "Enter a valid work email.");
+  if (!name) return $("name-input").focus();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return $("email-input").focus();
+
   $("start-btn").disabled = true;
-  const { ok, body } = await api("/api/start", { method: "POST", body: JSON.stringify({ name }) })
+  const { ok, body } = await api("/api/start", { method: "POST", body: JSON.stringify({ name, email }) })
     .catch(() => ({ ok: false, body: { error: "Network error. Please try again." } }));
   $("start-btn").disabled = false;
   if (!ok && body.closed) return applySchedule({ closesAt: state.closesAt?.toISOString() ?? null, closed: true });
   if (!ok) {
-    err.textContent = body.error || "Could not start the game.";
-    err.hidden = false;
-    return;
+    const field = body.field === "name" ? "name" : "email";
+    setFieldError(field, body.error || "Could not start the game.");
+    return $(`${field}-input`).focus();
   }
-  err.hidden = true;
   state.token = body.token;
   localStorage.setItem(TOKEN_KEY, body.token);
   state.game = body.game;
   renderFromGame();
+  loadLeaderboard();
 }
 
 function validGuess(text) {
@@ -272,7 +283,8 @@ function nextItem() {
 // ---------- Init ----------
 async function init() {
   $("start-btn").addEventListener("click", startGame);
-  $("name-input").addEventListener("keydown", (e) => { if (e.key === "Enter") startGame(); });
+  $("name-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("email-input").focus(); });
+  $("email-input").addEventListener("keydown", (e) => { if (e.key === "Enter") startGame(); });
   $("guess-btn").addEventListener("click", submitGuess);
   $("guess-input").addEventListener("keydown", (e) => { if (e.key === "Enter") submitGuess(); });
   $("next-btn").addEventListener("click", nextItem);

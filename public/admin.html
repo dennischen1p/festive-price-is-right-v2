@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Organizer view | The Festive Price Is Right</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <img src="https://1password.com/logo-images/1password-logo-desktop-light@2x.png" width="100" alt="1Password" class="logo" />
+      <p class="eyebrow eyebrow-dark">Organizer view</p>
+    </div>
+  </header>
+
+  <main class="wrap admin">
+    <!-- Login -->
+    <section id="login" class="panel admin-narrow" hidden>
+      <p class="eyebrow">Organizer login</p>
+      <h1 class="admin-title">The Festive Price Is Right</h1>
+      <p class="muted">Enter the organizer key (the ADMIN_KEY value set in Vercel).</p>
+      <label for="key-input" class="label">Organizer key</label>
+      <input id="key-input" type="password" class="text-input" autocomplete="current-password" />
+      <p id="login-error" class="error" hidden></p>
+      <button id="login-btn" class="btn">Log in</button>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" hidden>
+      <div class="admin-toolbar">
+        <h1 class="admin-title">Organizer view</h1>
+        <div class="toolbar-actions">
+          <a href="/" target="_blank" rel="noopener" class="btn btn-ghost">Open game</a>
+          <button id="logout-btn" class="btn btn-ghost">Log out</button>
+        </div>
+      </div>
+      <p id="dash-error" class="error" hidden></p>
+
+      <div class="admin-grid">
+        <div class="panel">
+          <p class="eyebrow">Submissions</p>
+          <p id="status-line" class="status-line"></p>
+          <p id="status-detail" class="muted"></p>
+
+          <label for="closes-input" class="label">Close submissions at (your local time)</label>
+          <input id="closes-input" type="datetime-local" class="text-input" />
+          <p id="tz-note" class="muted small"></p>
+          <button id="save-close-btn" class="btn">Save closing time</button>
+          <div class="btn-row">
+            <button id="close-now-btn" class="btn btn-secondary">Close now</button>
+            <button id="no-deadline-btn" class="btn btn-secondary">Remove deadline</button>
+          </div>
+          <button id="use-env-btn" class="btn btn-secondary" hidden>Use GAME_CLOSES_AT from Vercel</button>
+          <p id="close-msg" class="small strong" role="status"></p>
+        </div>
+
+        <div class="panel">
+          <p class="eyebrow">Results</p>
+          <p class="status-line"><span id="finished-count">0</span> finished | <span id="progress-count">0</span> in progress</p>
+          <p class="muted">The CSV includes rank, name, work email, total difference, timestamps, and each item's guess, actual price, and difference for everyone who finished.</p>
+          <button id="export-btn" class="btn">Export leaderboard (CSV)</button>
+          <p id="export-msg" class="small strong" role="status"></p>
+        </div>
+      </div>
+
+      <div class="panel players-panel">
+        <div class="admin-toolbar">
+          <h2>Players</h2>
+          <button id="refresh-btn" class="btn btn-ghost">Refresh</button>
+        </div>
+        <div class="table-scroll">
+          <table class="breakdown admin-table">
+            <thead>
+              <tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Work email</th><th scope="col">Status</th><th scope="col">Total difference</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody id="players-body"></tbody>
+          </table>
+        </div>
+        <p id="players-empty" class="muted" hidden>No one has played yet.</p>
+      </div>
+    </section>
+  </main>
+  <script src="/admin.js" type="module"></script>
+</body>
+</html>

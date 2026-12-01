@@ -2,19 +2,22 @@
 
 A holiday price-guessing game with a shared leaderboard.
 
-- Players enter their name, then guess the price of 8 items (USD, up to 2 decimal places).
+- Players enter their full name and work email, then guess the price of 8 items (USD, up to 2 decimal places).
 - Each round shows the actual price and the difference: |guess - actual|. Over and under both count.
 - The total difference is added up across all 8 rounds. The lowest total is #1 on the leaderboard.
-- One attempt per name (not case-sensitive). Refreshing the page resumes the same game instead of restarting it.
+- One attempt per work email (not case-sensitive). Names can repeat. Emails are never shown on the public leaderboard.
+- Refreshing the page resumes the same game instead of restarting it.
 - Prices stay on the server and are only revealed after a player guesses that round.
 
 ## Project layout
 
 ```
-public/            Frontend (HTML, CSS, JS, images)
+public/            Frontend (game at /, host page at /admin)
 api/               Vercel serverless functions (one file per API route)
 lib/items.js       Items, images, and prices (edit prices here, in cents)
 lib/game.js        Game rules, shared by Vercel and the standalone server
+lib/admin.js       Host actions: login, closing time, player removal, CSV export
+lib/schedule.js    Closing time logic
 lib/store.js       PostgreSQL storage (in-memory fallback for local testing)
 server.js          Standalone server (local testing, Docker, Northflank). Not used on Vercel.
 Dockerfile         Only needed for Docker hosts such as Northflank
@@ -36,12 +39,24 @@ Open http://localhost:8080. Without `DATABASE_URL`, data is stored in memory and
 | Name | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Yes (in production) | PostgreSQL connection string. `POSTGRES_URL` and `POSTGRES_URI` are also accepted. |
-| `ADMIN_KEY` | Recommended | Lets you remove a player so they can replay (for example, a typo in their name). |
+| `ADMIN_KEY` | Yes | Password for the host page at `/admin`. Use a long random value. |
+| `ALLOWED_EMAIL_DOMAINS` | Recommended | Comma-separated work email domains allowed to play, for example `agilebits.com,1password.com`. Leave unset to accept any email. |
 | `GAME_CLOSES_AT` | No | When submissions close, for example `2026-12-02T17:00:00-05:00`. Leave unset to stay open. |
 | `DB_SSL` | No | Set to `false` if the database was created without TLS. |
 | `PORT` | No | Defaults to `8080`. |
 
-## Close submissions at a set date and time
+## Organizer view (/admin)
+
+Click "Organizer login" at the bottom of the game (or go to `https://YOUR-APP-URL/admin`) and log in with the `ADMIN_KEY` value. From there you can:
+
+- Set the date and time submissions close (in your own time zone), close submissions immediately, or remove the deadline.
+- See everyone who has played, including games still in progress.
+- Remove a player so they can play again.
+- Export the leaderboard as a CSV file (rank, name, work email, total difference, timestamps, and every guess).
+
+A closing time set in the organizer view overrides `GAME_CLOSES_AT` and takes effect immediately, with no redeploy.
+
+## Close submissions with an environment variable (optional)
 
 Set `GAME_CLOSES_AT` to a date, time, and time zone offset:
 
