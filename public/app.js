@@ -6,7 +6,10 @@ const state = {
   token: localStorage.getItem(TOKEN_KEY),
   game: null,      // server game state
   round: 0,        // round currently shown
-  lastResult: null // result of the most recent guess (for the reveal panel)
+  lastResult: null, // result of the most recent guess (for the reveal panel)
+  closesAt: null,   // Date or null
+  closed: false,
+  clockOffsetMs: 0, // server time minus browser time, so the countdown uses the server clock
 };
 
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
@@ -22,12 +25,70 @@ async function api(path, options = {}) {
 }
 
 function show(screen) {
-  for (const id of ["screen-name", "screen-round", "screen-done"]) $(id).hidden = id !== screen;
+  for (const id of ["screen-name", "screen-round", "screen-done", "screen-closed"]) $(id).hidden = id !== screen;
 }
 
 function showGlobalError(message) {
   $("global-error").textContent = message;
   $("global-error").hidden = !message;
+}
+
+// ---------- Closing time ----------
+function applySchedule(info) {
+  if (!info || !("closed" in info)) return;
+  state.closesAt = info.closesAt ? new Date(info.closesAt) : null;
+  if (info.serverTime) state.clockOffsetMs = new Date(info.serverTime).getTime() - Date.now();
+  const wasClosed = state.closed;
+  state.closed = Boolean(info.closed);
+  renderDeadline();
+  if (state.closed && !wasClosed) onClosed();
+}
+
+function formatCountdown(ms) {
+  const totalMinutes = Math.max(0, Math.ceil(ms / 60000));
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes} min`;
+}
+
+function renderDeadline() {
+  const banner = $("deadline-banner");
+  if (!state.closesAt) { banner.hidden = true; return; }
+  const when = state.closesAt.toLocaleString(undefined, {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+  const remaining = state.closesAt.getTime() - (Date.now() + state.clockOffsetMs);
+  if (state.closed || remaining <= 0) {
+    banner.textContent = `Submissions closed on ${when}.`;
+    banner.classList.add("closed");
+  } else {
+    banner.textContent = `Submissions close ${when} (${formatCountdown(remaining)} left).`;
+    banner.classList.remove("closed");
+  }
+  banner.hidden = false;
+}
+
+function tickDeadline() {
+  if (!state.closesAt || state.closed) return;
+  if (state.closesAt.getTime() - (Date.now() + state.clockOffsetMs) <= 0) {
+    state.closed = true;
+    onClosed();
+  }
+  renderDeadline();
+}
+
+function onClosed() {
+  $("lb-title").textContent = "Final leaderboard";
+  // Players who already finished keep seeing their results. Everyone else sees the closed screen.
+  if (state.game?.finished) return;
+  if (state.game && state.game.answered.length > 0) {
+    $("closed-copy").textContent =
+      "Submissions closed before you finished all 8 items, so this game will not appear on the leaderboard. Thanks for playing!";
+  }
+  show("screen-closed");
 }
 
 // ---------- Leaderboard ----------
@@ -40,6 +101,7 @@ async function loadLeaderboard() {
     status.hidden = false;
     return;
   }
+  applySchedule(body);
   const myName = state.game?.name?.toLowerCase();
   list.replaceChildren(
     ...body.leaderboard.map((row) => {
@@ -148,6 +210,7 @@ async function startGame() {
   const { ok, body } = await api("/api/start", { method: "POST", body: JSON.stringify({ name }) })
     .catch(() => ({ ok: false, body: { error: "Network error. Please try again." } }));
   $("start-btn").disabled = false;
+  if (!ok && body.closed) return applySchedule({ closesAt: state.closesAt?.toISOString() ?? null, closed: true });
   if (!ok) {
     err.textContent = body.error || "Could not start the game.";
     err.hidden = false;
@@ -179,6 +242,7 @@ async function submitGuess() {
   }).catch(() => ({ ok: false, body: { error: "Network error. Please try again." } }));
   $("guess-btn").disabled = false;
 
+  if (!ok && body.closed) return applySchedule({ closesAt: state.closesAt?.toISOString() ?? null, closed: true });
   if (!ok) {
     if (status === 409 && body.game) {
       // Round already answered (e.g. another tab). Resync with the server.
@@ -218,20 +282,25 @@ async function init() {
 
   const itemsRes = await api("/api/items").catch(() => ({ ok: false }));
   if (!itemsRes.ok) {
-    showGlobalError("Could not load the game. Please refresh the page.");
+    showGlobalError(itemsRes.body?.error || "Could not load the game. Please refresh the page.");
     return;
   }
   state.items = itemsRes.body.items;
+  setInterval(tickDeadline, 30000);
 
   if (state.token) {
     const { ok, body } = await api(`/api/game?token=${encodeURIComponent(state.token)}`).catch(() => ({ ok: false }));
     if (ok) {
       state.game = body.game;
+      applySchedule(itemsRes.body);
+      if (state.closed && !state.game.finished) return onClosed();
       return renderFromGame();
     }
     localStorage.removeItem(TOKEN_KEY);
     state.token = null;
   }
+  applySchedule(itemsRes.body);
+  if (state.closed) return;
   show("screen-name");
   $("name-input").focus();
 }

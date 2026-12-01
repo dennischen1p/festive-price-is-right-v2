@@ -22,8 +22,19 @@
     </div>
   </section>
 
+  <div class="wrap">
+    <p id="deadline-banner" class="deadline" role="status" hidden></p>
+  </div>
+
   <main class="wrap layout">
     <section class="game" aria-live="polite">
+      <!-- Closed screen -->
+      <div id="screen-closed" class="panel" hidden>
+        <p class="eyebrow">Submissions closed</p>
+        <h2>This game is closed</h2>
+        <p id="closed-copy" class="muted">Thanks to everyone who played! Check the final leaderboard to see who came closest.</p>
+      </div>
+
       <!-- Name screen -->
       <div id="screen-name" class="panel" hidden>
         <p class="eyebrow">Before you begin</p>

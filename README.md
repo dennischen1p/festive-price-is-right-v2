@@ -11,11 +11,13 @@ A holiday price-guessing game with a shared leaderboard.
 ## Project layout
 
 ```
-server.js          Node HTTP server and API (no framework)
-src/items.js       Items, images, and prices (edit prices here, in cents)
-src/store.js       PostgreSQL storage (in-memory fallback for local testing)
 public/            Frontend (HTML, CSS, JS, images)
-Dockerfile         Used by Northflank to build the app
+api/               Vercel serverless functions (one file per API route)
+lib/items.js       Items, images, and prices (edit prices here, in cents)
+lib/game.js        Game rules, shared by Vercel and the standalone server
+lib/store.js       PostgreSQL storage (in-memory fallback for local testing)
+server.js          Standalone server (local testing, Docker, Northflank). Not used on Vercel.
+Dockerfile         Only needed for Docker hosts such as Northflank
 ```
 
 ## Run locally (optional)
@@ -33,16 +35,47 @@ Open http://localhost:8080. Without `DATABASE_URL`, data is stored in memory and
 
 | Name | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes (in production) | PostgreSQL connection string. `POSTGRES_URI` is also accepted. |
+| `DATABASE_URL` | Yes (in production) | PostgreSQL connection string. `POSTGRES_URL` and `POSTGRES_URI` are also accepted. |
 | `ADMIN_KEY` | Recommended | Lets you remove a player so they can replay (for example, a typo in their name). |
+| `GAME_CLOSES_AT` | No | When submissions close, for example `2026-12-02T17:00:00-05:00`. Leave unset to stay open. |
 | `DB_SSL` | No | Set to `false` if the database was created without TLS. |
 | `PORT` | No | Defaults to `8080`. |
+
+## Close submissions at a set date and time
+
+Set `GAME_CLOSES_AT` to a date, time, and time zone offset:
+
+| Example | Meaning |
+|---|---|
+| `2026-12-02T17:00:00-05:00` | Dec 2, 5:00 PM Eastern |
+| `2026-12-02T17:00:00-06:00` | Dec 2, 5:00 PM Central |
+| `2026-12-02T17:00:00-08:00` | Dec 2, 5:00 PM Pacific |
+
+- Players see a banner with the closing time (in their own time zone) and a countdown.
+- After that moment, nobody can start a game or submit a guess. Games not finished by then do not count.
+- The leaderboard stays visible and is labeled "Final leaderboard".
+- On Vercel, redeploy after adding or changing the variable. To reopen, remove the variable or set a later time, then redeploy.
+- If the value is not in this format, the game shows an error explaining how to fix it.
 
 ## Remove a player (admin)
 
 ```
 curl -X DELETE "https://YOUR-APP-URL/api/admin/player?name=Jane%20Doe" -H "x-admin-key: YOUR_ADMIN_KEY"
 ```
+
+## Deploy on Vercel
+
+1. Push this folder to a GitHub repository.
+2. In Vercel, choose Add New > Project and import the repository.
+3. In the project settings before deploying:
+   - Framework Preset: `Other`
+   - Build Command: leave empty
+   - Output Directory: `public`
+4. Deploy. The page loads, but the game shows errors until the database is connected.
+5. In the project, open the Storage tab > Create Database > choose Neon (Postgres) > connect it to this project for all environments. This adds `DATABASE_URL` automatically.
+6. Settings > Environment Variables: add `ADMIN_KEY` with a long random value.
+7. Deployments > open the latest deployment > Redeploy. Environment variables only apply to new deployments.
+8. Open the site and play a test game. Tables are created automatically. Remove the test player with the admin command above.
 
 ## Deploy on Northflank
 
